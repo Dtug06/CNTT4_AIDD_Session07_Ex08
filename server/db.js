@@ -16,6 +16,9 @@ const columns = db.prepare('PRAGMA table_info(bookings)').all();
 if (!columns.some((col) => col.name === 'cancelled_at')) {
   db.exec('ALTER TABLE bookings ADD COLUMN cancelled_at TEXT');
 }
+if (!columns.some((col) => col.name === 'equipment')) {
+  db.exec("ALTER TABLE bookings ADD COLUMN equipment TEXT NOT NULL DEFAULT '[]'");
+}
 
 if (db.prepare('SELECT COUNT(*) AS total FROM rooms').get().total === 0) {
   const addRoom = db.prepare('INSERT INTO rooms (id, name, capacity) VALUES (?, ?, ?)');
