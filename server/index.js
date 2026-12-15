@@ -14,7 +14,7 @@ const readJson = async (request) => {
 
 const BOOKING_SELECT = `
   SELECT b.id, b.room_id AS roomId, r.name AS roomName, b.owner, b.title,
-         b.date, b.start_time AS startTime, b.end_time AS endTime
+         b.date, b.start_time AS startTime, b.end_time AS endTime, b.equipment
   FROM bookings b
   JOIN rooms r ON r.id = b.room_id
 `;
@@ -30,7 +30,7 @@ createServer(async (request, response) => {
     const rows = owner
       ? db.prepare(`${baseQuery} AND b.owner = ? ORDER BY b.date ASC, b.start_time ASC`).all(owner)
       : db.prepare(`${baseQuery} ORDER BY b.date ASC, b.start_time ASC`).all();
-    return send(response, 200, rows);
+    return send(response, 200, rows.map((row) => ({...row, equipment: JSON.parse(row.equipment)})));
   }
   if (request.method === 'POST' && url.pathname === '/api/bookings') {
     let body;
@@ -39,7 +39,12 @@ createServer(async (request, response) => {
     } catch {
       return send(response, 400, {error: 'Thông tin chưa hợp lệ'});
     }
-    const {roomId, owner, title, date, startTime, endTime} = body || {};
+    const {roomId, owner, title, date, startTime, endTime, equipment = []} = body || {};
+    const allowed = ['Máy chiếu', 'Micro', 'Bảng trắng'];
+    if (!Array.isArray(equipment) || equipment.some((item) => !allowed.includes(item))) {
+      return send(response, 400, {error: 'Thiết bị không hợp lệ'});
+    }
+    const orderedEquipment = allowed.filter((item) => equipment.includes(item));
     if (!roomId || !owner || !title || !date || !startTime || !endTime || endTime <= startTime) {
       return send(response, 400, {error: 'Thông tin chưa hợp lệ'});
     }
@@ -47,8 +52,8 @@ createServer(async (request, response) => {
       .prepare('SELECT id FROM bookings WHERE room_id = ? AND date = ? AND cancelled_at IS NULL AND start_time < ? AND end_time > ?')
       .get(roomId, date, endTime, startTime);
     if (clash) return send(response, 409, {error: 'Phòng đã có người đặt trong giờ này'});
-    db.prepare('INSERT INTO bookings (room_id, owner, title, date, start_time, end_time) VALUES (?, ?, ?, ?, ?, ?)').run(
-      roomId, owner, title, date, startTime, endTime,
+    db.prepare('INSERT INTO bookings (room_id, owner, title, date, start_time, end_time, equipment) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      roomId, owner, title, date, startTime, endTime, JSON.stringify(orderedEquipment),
     );
     return send(response, 201, {ok: true});
   }
@@ -77,7 +82,7 @@ createServer(async (request, response) => {
       return send(response, 400, {error: 'Thông tin chưa hợp lệ'});
     }
     const existing = db
-      .prepare('SELECT id, room_id, owner, title, date FROM bookings WHERE id = ? AND cancelled_at IS NULL')
+      .prepare('SELECT id, room_id, owner, title, date, equipment FROM bookings WHERE id = ? AND cancelled_at IS NULL')
       .get(id);
     if (!existing) {
       return send(response, 404, {error: 'Không tìm thấy'});
@@ -99,8 +104,8 @@ createServer(async (request, response) => {
         return send(response, 404, {error: 'Không tìm thấy'});
       }
       const inserted = db
-        .prepare('INSERT INTO bookings (room_id, owner, title, date, start_time, end_time) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(existing.room_id, existing.owner, existing.title, existing.date, startTime, endTime);
+        .prepare('INSERT INTO bookings (room_id, owner, title, date, start_time, end_time, equipment) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(existing.room_id, existing.owner, existing.title, existing.date, startTime, endTime, existing.equipment);
       newId = Number(inserted.lastInsertRowid);
       db.exec('COMMIT');
     } catch (err) {
@@ -108,7 +113,7 @@ createServer(async (request, response) => {
       throw err;
     }
     const booking = db.prepare(`${BOOKING_SELECT} WHERE b.id = ?`).get(newId);
-    return send(response, 200, {ok: true, booking});
+    return send(response, 200, {ok: true, booking: {...booking, equipment: JSON.parse(booking.equipment)}});
   }
   return send(response, 404, {error: 'Không tìm thấy'});
 }).listen(5191, () => console.log('API: http://localhost:5191'));
