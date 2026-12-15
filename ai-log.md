@@ -11,3 +11,5 @@
 | 2 | API và đổi giờ | Gửi Micro/Máy chiếu; gửi Tivi; đổi giờ | Đúng thứ tự; Tivi trả 400 không tạo lịch; đổi giờ giữ thiết bị. |
 
 Task màn hình chưa làm theo yêu cầu chỉ thực hiện hai task đầu. Kiểm chứng bằng Node trên bản sao, không thao tác DB gốc.
+
+Đã mở ba màn Phòng họp, Đặt phòng và Lịch của tôi sau thay đổi; ảnh trong `evidence/`. Build Vite thành công. Chạy lại kiểm tra tự động: `node evidence/verify.cjs ex08 .` khi cổng 5191 đang rảnh.
